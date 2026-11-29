@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
 import type { IndexerClient } from "../src/indexer";
 import type { LlmClient } from "../src/llm";
@@ -46,8 +47,66 @@ describe("dependency fix checks", () => {
   });
 
   test("recognises lockfiles and manifests across ecosystems", () => {
-    expect(["package-lock.json", "web/pnpm-lock.yaml", "go.sum", "api/requirements-prod.txt", "Gemfile.lock", "app/App.csproj"].every(isDependencyManifest)).toBe(true);
-    expect(["src/package.ts", "docs/requirements.md", "lib/gemfile.rb"].some(isDependencyManifest)).toBe(false);
+    const manifests = [
+      "package-lock.json",
+      "web/pnpm-lock.yaml",
+      "go.sum",
+      "api/requirements-prod.txt",
+      "api/pdm.lock",
+      "gradle/libs.versions.toml",
+      "Gemfile.lock",
+      "Directory.Packages.props",
+      "legacy/packages.config",
+      "app/App.csproj",
+      "app/App.fsproj",
+      "app/App.vbproj",
+      "rebar.lock",
+      "mix.exs",
+      "Project.toml",
+      "Manifest.toml",
+      "ios/Package.resolved",
+      "cabal.project.freeze",
+      "stack.yaml.lock",
+      "renv.lock",
+      "opam.locked",
+      "pkg.opam.locked",
+      ".gitmodules",
+      ".github/workflows/ci.yml",
+      ".github/workflows/release.yaml",
+    ];
+    expect(manifests.every(isDependencyManifest)).toBe(true);
+    expect(["src/package.ts", "docs/requirements.md", "lib/gemfile.rb", "nested/.github/workflows/ci.yml", ".github/workflows/README.md"].some(isDependencyManifest)).toBe(false);
+  });
+
+  test("covers every file format the indexer parses in formats.rs", () => {
+    const source = readFileSync(new URL("../../../crates/indexer/src/deps/formats.rs", import.meta.url), "utf8");
+    const matchBlock = /fn parser_for\(path: &str\) -> Option<Parser> \{[\s\S]*?Some\(match name \{([\s\S]*?)\n    \}\)\n\}/.exec(source)?.[1];
+    expect(matchBlock).toBeDefined();
+
+    const guardSamples: Record<string, string[]> = {
+      'name.ends_with(".opam.locked")': ["pkg.opam.locked", "sub/pkg.opam.locked"],
+      'name.starts_with("requirements") && extension == "txt"': ["requirements.txt", "api/requirements-dev.txt"],
+      'matches!(extension, "csproj" | "fsproj" | "vbproj")': ["App.csproj", "src/App.fsproj", "src/App.vbproj"],
+      'path.starts_with(".github/workflows/") && matches!(extension, "yml" | "yaml")': [".github/workflows/ci.yml", ".github/workflows/ci.yaml"],
+    };
+
+    for (const rawLine of matchBlock!.split("\n")) {
+      const line = rawLine.trim();
+      if (!line || line === "_ => return None,") continue;
+      const guard = /^_ if (.+) =>/.exec(line)?.[1];
+      if (guard) {
+        const samples = guardSamples[guard];
+        expect(samples).toBeDefined();
+        for (const sample of samples!) expect(isDependencyManifest(sample)).toBe(true);
+        continue;
+      }
+      const names = [...line.split("=>")[0]!.matchAll(/"([^"]+)"/g)].map((m) => m[1]!);
+      expect(names.length).toBeGreaterThan(0);
+      for (const name of names) {
+        expect(isDependencyManifest(name)).toBe(true);
+        expect(isDependencyManifest(`nested/${name}`)).toBe(true);
+      }
+    }
   });
 });
 
