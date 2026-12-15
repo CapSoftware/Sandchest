@@ -486,6 +486,8 @@ describe("dig", () => {
     expect(digState({ loc: 48_000, activeDeepScanId: null })).toEqual({ state: "ready", credits: 500 });
     expect(digState({ loc: null, activeDeepScanId: null })).toEqual({ state: "ready", credits: undefined });
     expect(digState({ loc: 2_000_000, activeDeepScanId: null })).toEqual({ state: "too_large" });
+    expect(digState({ loc: 1_500_000, activeDeepScanId: null }, true)).toEqual({ state: "ready", credits: undefined });
+    expect(digState({ loc: 2_000_001, activeDeepScanId: null }, true)).toEqual({ state: "too_large" });
     expect(digState({ loc: 10, activeDeepScanId: "s1" })).toEqual({ state: "running", scanId: "s1" });
   });
 });

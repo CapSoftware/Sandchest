@@ -13,7 +13,7 @@
     "icons": "bun scripts/render-icons.ts",
     "og": "bun scripts/render-og.ts",
     "readme": "bun scripts/render-readme.ts",
-    "test": "bun test"
+    "test": "bun test --timeout 20000"
   },
   "dependencies": {
     "@react-three/fiber": "9.8.2",

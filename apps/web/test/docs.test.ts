@@ -81,10 +81,13 @@ describe("pricing matches the billing package", () => {
     expect(pricing).toContain(`A deep scan usually costs well under ${pack} credits.`);
   });
 
-  test("repositories of a million lines or more are not scanned", () => {
+  test("usage-billed deep scans can exceed the usual million-line limit", () => {
     expect(DEEP_SCAN_TIERS.at(-1)!.maxLoc).toBe(1_000_000);
     expect(deepScanCredits(DEEP_SCAN_TIERS.at(-1)!.maxLoc)).toBeUndefined();
-    expect(pricing).toContain("Repositories of a million lines or more aren't scanned at all");
+    for (const page of [pricing, doc("scans")]) {
+      expect(page).toContain("Most scans have a one-million-line limit.");
+      expect(page).toContain("Deep scans charged for what they use can scan repositories up to two million lines");
+    }
   });
 
   test("buying credits and auto top-up", () => {

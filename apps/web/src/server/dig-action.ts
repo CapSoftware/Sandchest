@@ -56,7 +56,7 @@ export async function dig(repoId: string, options?: { fast?: boolean; launch?: b
     const messages = {
       not_installed: "Sandchest is no longer installed on this repository.",
       running: "A deep scan is already running.",
-      too_large: "This repository is over a million lines. Get in touch to scan it.",
+      too_large: "This repository is too large to scan. Get in touch to scan it.",
       no_plan: `${row.org.githubLogin} needs a plan before Sandchest can scan.`,
       out_of_credits: result.credits ? notEnoughBalance("scan", result.credits, row.org.githubLogin, has) : `${row.org.githubLogin} has no balance left. Add funds to keep scanning.`,
       fast_unavailable: "Fast scans aren’t available for this account.",

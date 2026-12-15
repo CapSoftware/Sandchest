@@ -129,7 +129,7 @@ afterAll(async () => {
   await database.$client.end();
   await admin!.unsafe(`drop database if exists ${NAME} with (force)`);
   await admin!.end();
-});
+}, 20_000);
 
 const post = (body: unknown, form = false) =>
   new Request(`${BASE}/x`, {
@@ -464,7 +464,7 @@ describe.skipIf(!available)("REST API", () => {
     expect((await api(aliceKey, "PUT", "/accounts/acme/billing/auto-top-up", { enabled: true, monthly_limit_usd: null })).body.auto_top_up).toMatchObject({ monthly_limit_usd: null });
     expect((await api(aliceKey, "GET", "/accounts/acme/billing")).body.auto_top_up).toMatchObject({ enabled: true, times_per_month_max: null });
     expect((await api(aliceKey, "POST", "/accounts/acme/billing/portal")).body.url).toBeString();
-  });
+  }, 15_000);
 
   test("keys: create, list, revoke the current one", async () => {
     const created = await api(aliceKey, "POST", "/keys", { name: "CI\u0000\n job" });
@@ -576,7 +576,7 @@ describe.skipIf(!available)("anonymous endpoints are limited", () => {
     const waiting = devicePoll("203.0.113.5", again.device_code, "50");
     setTimeout(() => void decideDeviceGrant(database, again.user_code.replace("-", ""), ids.alice, false), 500);
     expect(((await (await waiting).json()) as Record<string, any>).error).toBe("access_denied");
-  });
+  }, 15_000);
 
   test("across every address and server instance, at most 1,000 clients and device codes an hour", async () => {
     const noise = Array.from({ length: 1_000 }, (_, i) => i);

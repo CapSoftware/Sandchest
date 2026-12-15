@@ -329,6 +329,32 @@ describe("the daily limit reached", () => {
 });
 
 describe("start_deep_scan and fast", () => {
+  it("a large repository runs only on a usage-billed slice scan", async () => {
+    await noScans();
+    await database.$client`update repos set loc = 1500000 where id = ${ids.repo}`;
+    try {
+      await withSettings({ ...SLICE_ENV, ...USAGE_ENV }, async () => {
+        expect((await api("GET", "/repos/acme/app")).body.deep_scan.too_large).toBe(false);
+        const response = await api("POST", "/repos/acme/app/scans");
+        expect(response.status).toBe(202);
+        expect((await scanById(database, response.body.scan.id))?.pricing).toMatchObject({ engine: "slice", mode: "usage" });
+      });
+      await noScans();
+      await withSettings(SLICE_ENV, async () => {
+        expect((await api("GET", "/repos/acme/app")).body.deep_scan.too_large).toBe(true);
+        expect((await api("POST", "/repos/acme/app/scans")).status).toBe(422);
+      });
+      await database.$client`update repos set loc = 2100000 where id = ${ids.repo}`;
+      await withSettings({ ...SLICE_ENV, ...USAGE_ENV }, async () => {
+        expect((await api("GET", "/repos/acme/app")).body.deep_scan.too_large).toBe(true);
+        expect((await api("POST", "/repos/acme/app/scans")).status).toBe(422);
+      });
+    } finally {
+      await noScans();
+      await database.$client`update repos set loc = 50000 where id = ${ids.repo}`;
+    }
+  });
+
   it("tiered: started as before, the same message, never fast", async () => {
     await noScans();
     await withSettings(SLICE_ENV, async () => {

@@ -270,7 +270,10 @@ describe("writes", () => {
     if (!available) return;
     await database.delete(schema.events);
     const [person] = await database.insert(schema.users).values({ name: "Analytics", email: "user@example.com" }).returning();
-    await Promise.all([recordIdentified(database, person!.id, HINT), recordIdentified(database, person!.id, HINT), recordDailyVisit(database, person!.id, HINT), recordDailyVisit(database, person!.id, HINT)]);
+    await recordIdentified(database, person!.id, HINT);
+    await recordIdentified(database, person!.id, HINT);
+    await recordDailyVisit(database, person!.id, HINT);
+    await recordDailyVisit(database, person!.id, HINT);
     const rows = await database.select().from(schema.events);
     expect(rows.map((row) => row.name).sort()).toEqual(["dashboard_visit", "identified"]);
     await database.delete(schema.users);

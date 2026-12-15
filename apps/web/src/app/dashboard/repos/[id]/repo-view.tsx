@@ -39,7 +39,7 @@ export function RepoView({
 }) {
   const [owner, name] = repo.fullName.split("/");
   const open = SEVERITIES.reduce((sum, s) => sum + repo.open[s], 0);
-  const dig = digState(repo);
+  const dig = digState(repo, !!plan?.usage);
   // What one scheduled deep scan costs: what Scan again would, or at most the top tier until recon sizes the repo.
   // Billed from its usage, the most it holds (a scheduled scan is never fast).
   const price = !plan

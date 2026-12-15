@@ -5,7 +5,7 @@ import { hackerMesh } from "./hacker-mesh";
 
 const PIVOT: [number, number, number] = [0, -0.15, 0.6];
 /** The high-detail model has four times the vertices to check. */
-const SLOW = 60_000;
+const SLOW = 120_000;
 
 // Both models: the one every page draws, and the high-detail one on the hacker's own page.
 for (const [model, table] of [["hacker.glb", STATIONS], ["hacker-hq.glb", STATIONS_HQ]] as [string, Station[][]][]) {

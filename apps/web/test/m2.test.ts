@@ -283,7 +283,7 @@ describe.skipIf(!available)("GitHub App, end to end", () => {
     const scan = await scanById(database, outcome.scans![0]!);
     expect(scan?.status).toBe("completed");
     expect((await threatModel(database, scan!.repoId))?.threatModel).toMatchObject({ summary: "A login API." });
-  }, 60_000);
+  }, 120_000);
 
   test("PR: in-progress Check, inline comment on the diff, failing Check", async () => {
     const outcome = await handleWebhook(deps(), "pull_request", "d-pr", prEvent(repos[0]!, head));

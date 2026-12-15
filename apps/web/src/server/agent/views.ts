@@ -6,6 +6,7 @@ import { DEEP_SCAN_TIERS, deepScanCredits } from "@sandchest/billing/costs";
 import { isTrial, planById } from "@sandchest/billing/plans";
 import type { DashboardRepo, FindingListItem, ScanListItem, SettingsOrg } from "@sandchest/db";
 import type { BillView } from "@/lib/bill-view";
+import { MAX_USAGE_SLICE_LOC } from "@/lib/dig-state";
 import { readHacker } from "@/lib/hacker";
 import { installationSettingsUrl } from "@/lib/installation";
 import { config } from "../config";
@@ -56,7 +57,7 @@ export function accountView(org: SettingsOrg, appUrl: string, billing: StoredBil
  */
 export function deepScanPrice(repo: { loc: number | null }, usage?: UsageQuote) {
   const credits = repo.loc === null ? null : deepScanCredits(repo.loc);
-  const tooLarge = repo.loc !== null && credits === undefined;
+  const tooLarge = repo.loc !== null && credits === undefined && !(usage && repo.loc <= MAX_USAGE_SLICE_LOC);
   if (usage) {
     return {
       credits: null,

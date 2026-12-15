@@ -16,7 +16,7 @@ const MAX_DEEP_SCAN_CREDITS = DEEP_SCAN_TIERS.at(-1)!.credits;
  * its last deep scan was charged from its usage, said beside the price when known.
  */
 export function Dig({ repo, plan, lastCost }: { repo: DashboardRepo; plan: OrgPlan; lastCost?: number }) {
-  const state = digState(repo);
+  const state = digState(repo, !!plan?.usage);
   const label = repo.lastDeepScanAt ? "Scan again" : "Deep scan";
   switch (state.state) {
     case "running":
@@ -31,7 +31,7 @@ export function Dig({ repo, plan, lastCost }: { repo: DashboardRepo; plan: OrgPl
     case "too_large":
       return (
         <div className="repo-dig">
-          <span className="repo-dig-note">Over a million lines: get in touch to scan it.</span>
+          <span className="repo-dig-note">Too large to scan: get in touch.</span>
         </div>
       );
     case "ready": {

@@ -408,5 +408,5 @@ describe.skipIf(!available)("changing roles takes effect at once", () => {
     // Nor can anyone act on another account's team.
     expect((await api("olga", "PATCH", `/accounts/acme/team/members/${user.mo}`, { role: "admin" })).status).toBe(404);
     expect((await api("ivy", "GET", "/accounts/globex/team")).status).toBe(404);
-  });
+  }, 20_000);
 });

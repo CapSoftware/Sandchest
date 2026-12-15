@@ -131,6 +131,8 @@ describe("quoted before a scan", () => {
     expect(Object.keys(deepScanPrice({ loc: 50_000 }))).toEqual(["credits", "held_until_sized", "too_large"]);
     expect(deepScanPrice({ loc: 50_000 }, { hold: 150 })).toEqual({ credits: null, held_until_sized: null, too_large: false, up_to_credits: 150, fast: { available: false } });
     expect(deepScanPrice({ loc: null }, { hold: 150, fast: 450 })).toEqual({ credits: null, held_until_sized: null, too_large: false, up_to_credits: 150, fast: { available: true, up_to_credits: 450 } });
+    expect(deepScanPrice({ loc: 1_500_000 }).too_large).toBe(true);
+    expect(deepScanPrice({ loc: 1_500_000 }, { hold: 150 }).too_large).toBe(false);
     expect(deepScanPrice({ loc: 5_000_000 }, { hold: 150 }).too_large).toBe(true);
   });
 

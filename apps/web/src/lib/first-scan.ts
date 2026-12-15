@@ -67,9 +67,9 @@ export function scanChoices(
   const offered = repos
     .filter((repo) => joined(repo.orgId))
     .flatMap((repo): FirstScanRepo[] => {
-      const state = digState({ loc: repo.loc, activeDeepScanId: null });
-      if (state.state !== "ready") return [];
       const usage = plans.get(repo.orgId)?.usage;
+      const state = digState({ loc: repo.loc, activeDeepScanId: null }, !!usage);
+      if (state.state !== "ready") return [];
       const lastCost = options.charges?.get(repo.id);
       return [
         {
@@ -79,7 +79,7 @@ export function scanChoices(
           loc: repo.loc,
           orgId: repo.orgId,
           credits: usage ? usage.hold : (state.credits ?? DEEP_SCAN_TIERS.at(-1)!.credits),
-          unsized: state.credits === undefined,
+          unsized: repo.loc === null,
           ...(usage && { usage: true as const }),
           scanned: repo.lastDeepScanAt ? timeAgo(repo.lastDeepScanAt, options.now, true) : null,
           ...(repo.activeDeepScanId && { running: true as const }),

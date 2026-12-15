@@ -1,6 +1,6 @@
 /** Manual deep scans ("Dig"): one at a time per repo, as often as the org's credits allow (SPEC §4). */
 import { randomUUID } from "node:crypto";
-import { DEEP_SCAN_TIERS } from "@sandchest/billing";
+import { DEEP_SCAN_TIERS, deepScanCredits } from "@sandchest/billing";
 import { activeDeepScan, createScan, deleteUnstartedScan, type Org, type Repo } from "@sandchest/db";
 import { digState } from "@/lib/dig-state";
 import { autumn, billingFrozen, heldCredits, reserveScan } from "./billing";
@@ -9,6 +9,7 @@ import { describeError } from "./log";
 import { db, githubApp } from "./services";
 import { sliceAllowedNow, slicePaused } from "./slice-limit";
 import { startScan } from "./start";
+import { deepScanQuote } from "./usage-quote";
 
 export type DigResult =
   | { ok: true; scanId: string; heldUpTo?: number }
@@ -27,7 +28,7 @@ export async function requestDeepScan(repo: Repo & { org: Org }, trigger: "manua
   if (options.fast && (trigger !== "manual" || !fastOffered(repo.org.githubLogin))) return { ok: false, reason: "fast_unavailable" };
   if (!repo.enabled || !repo.org.installationId) return { ok: false, reason: "not_installed" };
   const active = await activeDeepScan(db(), repo.id);
-  const state = digState({ loc: repo.loc, activeDeepScanId: active?.id ?? null });
+  const state = digState({ loc: repo.loc, activeDeepScanId: active?.id ?? null }, !!deepScanQuote(repo.org.githubLogin));
   if (state.state === "running") return { ok: false, reason: "running", scanId: state.scanId };
   if (state.state === "too_large") return { ok: false, reason: "too_large" };
   if (billingFrozen()) return { ok: false, reason: "frozen" };
@@ -40,7 +41,7 @@ export async function requestDeepScan(repo: Repo & { org: Org }, trigger: "manua
   const { scan, created } = await createScan(db(), { id: randomUUID(), repoId: repo.id, orgId: repo.orgId, kind: "deep", trigger, headSha, ...(options.fast && { fast: true }) });
   if (!created) return { ok: false, reason: "running", scanId: scan.id };
 
-  let gate: Awaited<ReturnType<typeof reserveScan>> | "paused";
+  let gate: Awaited<ReturnType<typeof reserveScan>> | "paused" | "too_large";
   let credits = 0;
   let usage = false;
   try {
@@ -52,9 +53,12 @@ export async function requestDeepScan(repo: Repo & { org: Org }, trigger: "manua
     if (!sliceAllowed && slicePaused()) gate = "paused";
     else {
       const pricing = scanPricing(scan, repo.org.githubLogin, config(), sliceAllowed);
-      credits = heldCredits(pricing, state.credits ?? DEEP_SCAN_TIERS.at(-1)!.credits);
-      usage = pricing.mode === "usage";
-      gate = await reserveScan(scan.id, { id: repo.org.id, githubLogin: repo.org.githubLogin }, credits, true, { pricing });
+      if (repo.loc !== null && deepScanCredits(repo.loc) === undefined && pricing.mode !== "usage") gate = "too_large";
+      else {
+        credits = heldCredits(pricing, state.credits ?? DEEP_SCAN_TIERS.at(-1)!.credits);
+        usage = pricing.mode === "usage";
+        gate = await reserveScan(scan.id, { id: repo.org.id, githubLogin: repo.org.githubLogin }, credits, true, { pricing });
+      }
     }
   } catch (error) {
     // Give back anything Autumn may hold, and the slot.
@@ -71,6 +75,10 @@ export async function requestDeepScan(repo: Repo & { org: Org }, trigger: "manua
     }
     await startScan(scan.id).catch((error: unknown) => console.error(`Starting deep scan ${scan.id} failed: ${describeError(error)}`));
     return { ok: true, scanId: scan.id };
+  }
+  if (gate === "too_large") {
+    await deleteUnstartedScan(db(), scan.id);
+    return { ok: false, reason: "too_large" };
   }
   if (!gate.ok) {
     // Refused: the scan never started, so it leaves nothing behind.

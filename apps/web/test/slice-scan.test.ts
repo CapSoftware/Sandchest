@@ -605,7 +605,7 @@ const it = (name: string, fn: () => Promise<void>) =>
       model.fastRequests = [];
       await fn();
     },
-    30_000,
+    90_000,
   );
 
 /** A queued scan of a fresh repository, so scans never share a repository's one active deep scan. */

@@ -169,7 +169,7 @@ export const scanOps = [
           case "not_installed":
             throw new ApiError(409, "not_installed", `Sandchest is no longer installed on ${row.repo.fullName}.`);
           case "too_large":
-            throw new ApiError(422, "too_large", "This repository is over a million lines of code, too large for a deep scan.");
+            throw new ApiError(422, "too_large", "This repository is too large for a deep scan.");
           case "no_plan":
             throw new ApiError(402, "no_plan", `${login} has no plan, so nothing scans. Call get_billing for ${login}: claim free credits or buy credits first.`, { account: login });
           case "out_of_credits":

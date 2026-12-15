@@ -41,6 +41,7 @@ import { adoptKnownFingerprints, changedLines, DEFAULT_LIMITS, relevantChanges, 
 import { parsePatch, type Installation } from "@sandchest/github";
 import type { IndexerBinary, IndexerHandle } from "@sandchest/workspace";
 import { agentSandboxSetupScript, bulkReadFiles } from "@sandchest/workspace/boat";
+import { MAX_USAGE_SLICE_LOC } from "@/lib/dig-state";
 import { config, fastModeAvailable, fastRunAllowed, sliceCeilingMicroUsd } from "./config";
 import { captureFromScan } from "./cves";
 import { gatewayEndpoint, mintGatewayToken, STALE_CALL_SECONDS } from "./gateway";
@@ -167,7 +168,8 @@ export async function huntSlice(scanId: string, run: { attempt?: number; /** For
     // Lines of code as the classic engine measures them, for the charge and the size limit.
     events.write("stage:index", "Indexing the code and choosing what to hunt in…");
     const { loc } = await indexer.call<{ loc: number }>("overview", {});
-    if (loc > DEFAULT_LIMITS.maxLoc) throw new ScanRefusedError(`This repository has ${loc.toLocaleString("en")} lines of code; the limit is ${DEFAULT_LIMITS.maxLoc.toLocaleString("en")}.`);
+    const maxLoc = scan.pricing?.mode === "usage" ? MAX_USAGE_SLICE_LOC : DEFAULT_LIMITS.maxLoc;
+    if (loc > maxLoc) throw new ScanRefusedError(`This repository has ${loc.toLocaleString("en")} lines of code; the limit is ${maxLoc.toLocaleString("en")}.`);
     // The CVE directory's inventory, read from the default branch while the hunt runs, as a classic deep scan does.
     inventory = captureFromScan(scan.repo.id, headSha, scan.headSha === "HEAD" ? new Date(started) : scan.createdAt, indexer);
 

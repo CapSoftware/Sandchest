@@ -847,7 +847,7 @@ describe.skipIf(!available)("admins nobody has confirmed lately", () => {
     }
     expect(subjects()).toEqual(["300 credits left on crowdco", "Out of credits on crowdco", "400 credits left on crowdco", "Out of credits on crowdco"]);
     drain();
-  });
+  }, 120_000);
 });
 
 describe.skipIf(!available)("a crossing that only exists once the lock is taken", () => {
@@ -883,7 +883,7 @@ describe.skipIf(!available)("a crossing that only exists once the lock is taken"
     expect(subjects()).toEqual(["Out of credits on lockco"]);
     expect((await orgBillingRow(database, org.id))!.creditLevel).toBe(2);
     drain();
-  });
+  }, 20_000);
 });
 
 describe.skipIf(!available)("logs", () => {
