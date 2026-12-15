@@ -55,6 +55,7 @@ const EnvSchema = z.object({
   LLM_MODEL_HUNT: optionalModel,
   LLM_MODEL_SKEPTIC: optionalModel,
   LLM_MODEL_STRUCTURE: optionalModel,
+  LLM_BODY: z.string().optional(),
   LLM_TEMPERATURE: z.coerce.number().min(0).max(2).optional(),
   LLM_SEED: z.coerce.number().int().optional(),
 });
@@ -77,11 +78,22 @@ export function loadLlmConfig(env: Record<string, string | undefined> = process.
     structure: parsed.data.LLM_MODEL_STRUCTURE,
   };
   const models = Object.fromEntries(ROLES.map((role) => [role, override[role] ?? model])) as Record<Role, string>;
+  let body: Record<string, unknown> | undefined;
+  if (parsed.data.LLM_BODY?.trim()) {
+    try {
+      const value: unknown = JSON.parse(parsed.data.LLM_BODY);
+      if (typeof value === "object" && value !== null && !Array.isArray(value)) body = value as Record<string, unknown>;
+    } catch {
+      // Reported below.
+    }
+    if (!body) throw new Error("Invalid model configuration:\n  LLM_BODY: must be a JSON object");
+  }
   return {
     baseUrl: parsed.data.LLM_BASE_URL.replace(/\/+$/, ""),
     apiKey: parsed.data.LLM_API_KEY,
     model,
     models,
+    ...(body && { body }),
     ...(parsed.data.LLM_TEMPERATURE !== undefined && { temperature: parsed.data.LLM_TEMPERATURE }),
     ...(parsed.data.LLM_SEED !== undefined && { seed: parsed.data.LLM_SEED }),
   };

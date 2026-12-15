@@ -55,6 +55,16 @@ describe("loadLlmConfig", () => {
     expect(config.models).toEqual({ recon: "cheap", hunt: "strong", skeptic: "strong", structure: "cheap" });
   });
 
+  test("reads endpoint options and rejects malformed bodies", () => {
+    const base = { LLM_BASE_URL: "https://llm.example.com/v1", LLM_API_KEY: "key", LLM_MODEL: "model" };
+    const body = { provider: { only: ["origin"] }, usage: { include: true } };
+    expect(loadLlmConfig({ ...base, LLM_BODY: JSON.stringify(body) }).body).toEqual(body);
+    expect(loadLlmConfig({ ...base, LLM_BODY: " " }).body).toBeUndefined();
+    for (const invalid of ["null", "[]", "not json"]) {
+      expect(() => loadLlmConfig({ ...base, LLM_BODY: invalid })).toThrow("LLM_BODY: must be a JSON object");
+    }
+  });
+
   test("names every problem at once", () => {
     expect(() => loadLlmConfig({ LLM_BASE_URL: "not a url", LLM_MODEL: "" })).toThrow(/LLM_BASE_URL[\s\S]*LLM_API_KEY[\s\S]*LLM_MODEL/);
   });
