@@ -23,6 +23,12 @@ describe("dependencyFindings", () => {
     expect(trustTier(f!)).toBe("corroborated");
   });
 
+  test("carries the advisory trigger into the finding the skeptic reviews", () => {
+    const a = { ...advisory("GHSA-1", "critical"), condition: "The attack needs a percent sign in an alias, not a bound value." };
+    const [finding] = dependencyFindings([dep("pkg", [a])], []);
+    expect(finding!.preconditions).toContain(a.condition);
+  });
+
   test("critical only — high/medium/low advisories go to the leads hunter", () => {
     expect(dependencyFindings([dep("a", [advisory("x", "high")])], [])).toHaveLength(0);
     expect(dependencyFindings([dep("b", [advisory("y", "medium")])], [])).toHaveLength(0);

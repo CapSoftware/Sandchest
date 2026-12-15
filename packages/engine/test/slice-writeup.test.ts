@@ -569,6 +569,33 @@ describe("writeUpVerdicts", () => {
     ]);
   });
 
+  test("a corrected verdict cites its explicit weak line after reading an earlier blocker", async () => {
+    const h = hunt([row("idor", 1, 3, "project read without ownership check", `GET /projects/:id`)]);
+    const result = await writeUpVerdicts({
+      client: fakeClient(),
+      indexer: withDefinitions(),
+      findings: h.findings,
+      candidates: h.candidates,
+      verdicts: [verdict("F1", "real", `CORRECTED: read is blocked at ${PATH}:3; rename takes owner from the body at ${PATH}:17`, { location: `${PATH}:17` })],
+    });
+    expect(result.findings).toHaveLength(1);
+    expect(result.findings[0]!.entryPoint).toMatchObject({ file: PATH, line: 15, description: "renameProject" });
+    expect(result.findings[0]!.attackPath.map((step) => step.line)).toEqual([15, 17]);
+  });
+
+  test("an ordinary verdict points to the weak line the reviewer traced, while keeping its route", async () => {
+    const h = hunt([row("idor", 1, 3, "project read without ownership check", "GET /projects/:id")]);
+    const result = await writeUpVerdicts({
+      client: fakeClient(),
+      indexer: withDefinitions(),
+      findings: h.findings,
+      candidates: h.candidates,
+      verdicts: [verdict("F1", "real", "The route calls a helper with no owner check.", { location: `${PATH}:17` })],
+    });
+    expect(result.findings[0]!.entryPoint).toMatchObject({ file: PATH, line: 1, description: "GET /projects/:id" });
+    expect(result.findings[0]!.attackPath.map((step) => step.line)).toEqual([1, 17]);
+  });
+
   test("with no function around the sink, or no answer from the indexer, the finding enters at its sink", async () => {
     const h = hunt([row("idor", 1, 3, "project read without ownership check", `FILE ${PATH}`), row("idor", 1, 10, "project deleted without ownership check", `FILE ${PATH}`)]);
     const verdicts = [verdict("F1", "real"), verdict("F2", "real")];
@@ -764,6 +791,14 @@ describe("mapping", () => {
     const h = hunt();
     const entries = confirmedEntries(h.findings, [verdict("F3", "real", `CORRECTED: owner taken from the body at ${PATH}:17`), verdict("F1", "false")]);
     expect(entries).toEqual([{ id: "F3", attacker: "any signed-in user", location: `${PATH}:17`, what: `owner taken from the body at ${PATH}:17` }]);
+  });
+
+  test("confirmed entries use the explicit weak line after a cited blocker", () => {
+    const h = hunt();
+    const reason = `CORRECTED: blocked at ${PATH}:3; owner taken from the body at ${PATH}:17`;
+    expect(confirmedEntries(h.findings, [verdict("F1", "real", reason, { location: `${PATH}:17` })])).toEqual([
+      { id: "F1", attacker: "any signed-in user", location: `${PATH}:17`, what: reason.slice("CORRECTED: ".length) },
+    ]);
   });
 });
 

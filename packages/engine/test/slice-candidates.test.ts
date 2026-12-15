@@ -45,22 +45,23 @@ describe("dedupe", () => {
   const c = (sink_line: number, kind = "idor", rows = 1, sink_file = "src/a.ts") => ({ file: sink_file, line: sink_line, rows: Array.from({ length: rows }, () => row({ sink_line, kind, sink_file })) });
 
   test("best-scored first; near repeats of the same family merge into the representative", () => {
-    const cs = [c(100), c(130, "authz"), c(141), c(120, "sql injection"), c(300)];
+    const cs = [c(100), c(137, "authz"), c(141), c(120, "sql injection"), c(300)];
     const scores = { "0": { votes: ["3", "3", "3"] }, "1": { votes: ["5", "1", "1"] }, "2": { votes: ["9", "0", "0"] }, "3": { votes: ["2"] } };
     const kept = dedupe(cs, scores);
     // Order: 2 (max 9), 1 (max 5), 0 (max 3), 3 (max 2), 4 (no votes: 0).
-    // 1 merges into 2 (11 lines, same family); 0 is 41 lines from 141 so it stays; 3 is another family.
+    // 1 merges into 2 (4 lines, same family); 0 stays; 3 is another family.
     expect(kept.map((k) => k.orig)).toEqual([2, 0, 3, 4]);
-    expect(kept[0]!.merged.map((r) => r.sink_line)).toEqual([141, 130]);
+    expect(kept[0]!.merged.map((r) => r.sink_line)).toEqual([141, 137]);
     expect(kept[0]!.a).toEqual([9, 0, 0]);
     expect(kept[3]!.a).toEqual([0]);
   });
 
-  test("compares only with kept representatives, and ties keep cluster order", () => {
-    const cs = [c(100), c(141), c(181)];
+  test("keeps distinct operations within 40 lines and ties keep cluster order", () => {
+    const cs = [c(100), c(132), c(140)];
     const kept = dedupe(cs, {});
     expect(kept.map((k) => k.orig)).toEqual([0, 1]);
-    expect(kept[1]!.merged.map((r) => r.sink_line)).toEqual([141, 181]);
+    expect(kept[1]!.merged.map((r) => r.sink_line)).toEqual([132, 140]);
+    expect(dedupe([c(8), c(48)], {}).map((candidate) => candidate.orig)).toEqual([0, 1]);
     const byRows = dedupe([c(100, "idor", 1), c(500, "idor", 3), c(900, "idor", 2)], {});
     expect(byRows.map((k) => k.orig)).toEqual([1, 2, 0]);
   });

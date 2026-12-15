@@ -1,6 +1,6 @@
 /**
  * From hunt rows to a short ranked list: cluster rows by location, dedupe clusters that name the same weakness
- * near the same line (best-scored first), then take the top K by interleaving two orders, score alone and score
+ * at the same small code span (best-scored first), then take the top K by interleaving two orders, score alone and score
  * plus deviance, so neither signal alone decides what is checked.
  */
 import type { HuntRow } from "./hunt";
@@ -82,12 +82,12 @@ const max = (a: number[]) => Math.max(...a);
 const sum = (a: number[]) => a.reduce((n, x) => n + x, 0);
 
 /** Walks clusters in `order`, merging each into an earlier kept one with the same sink file and kind family
- * within 40 lines of its representative. */
+ * within 10 lines of its representative. Wider merges can hide separate weak operations in one file. */
 export function mergeInOrder(clusters: Cluster[], order: number[], scores: ScoreVotes): Candidate[] {
   const kept: Candidate[] = [];
   for (const i of order) {
     const r = clusters[i]!.rows[0]!;
-    const m = kept.find((k) => k.rows[0]!.sink_file === r.sink_file && normKind(k.rows[0]!.kind) === normKind(r.kind) && Math.abs(k.rows[0]!.sink_line - r.sink_line) <= 40);
+    const m = kept.find((k) => k.rows[0]!.sink_file === r.sink_file && normKind(k.rows[0]!.kind) === normKind(r.kind) && Math.abs(k.rows[0]!.sink_line - r.sink_line) <= 10);
     if (m) {
       m.merged.push(...clusters[i]!.rows);
       continue;

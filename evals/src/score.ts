@@ -81,6 +81,9 @@ export function judgementFor(
   if (exact) return exact;
   for (const [print, value] of Object.entries(judgements)) {
     if (typeof value === "string" || !value.where || present.has(print)) continue;
+    // Duplication depends on which other report is present in this run. Do not
+    // transfer a duplicate-of-fingerprint label to a different report.
+    if (value.verdict === "duplicate" && !value.duplicateOf?.startsWith("expected:")) continue;
     const judged = { fingerprint: print, category: value.where.category, entryPoint: at(value.where.entry), attackPath: value.where.path.map(at) };
     if (sameBug(judged, finding)) return value;
   }
@@ -196,7 +199,9 @@ export function score(benchmark: Benchmark, report: ScanReport, judgements: Judg
     }
     // A duplicate of another finding is only a duplicate when that finding is in this report; otherwise it stands in for it.
     if (judged?.verdict === "duplicate" && judged.duplicateOf && !judgedExpected && !present.has(judged.duplicateOf)) judged = canonical(judgements, judged.duplicateOf);
-    return { finding, spots: [...spots], matches, judged };
+    // A source-backed duplicate can cite another location of the same root
+    // cause. It must not claim a second expected spot or inflate precision.
+    return { finding, spots: judged?.verdict === "duplicate" ? [] : [...spots], matches, judged };
   });
   // Pass 2: each spot is credited to one finding and each finding to one spot (a maximum matching, earlier
   // findings first). A finding whose lines also fall in a neighbouring bug's range no longer takes both, so the
@@ -223,18 +228,18 @@ export function score(benchmark: Benchmark, report: ScanReport, judgements: Judg
     const decoy = benchmark.decoys.some((range) => within(range, sink.file, sink.line, 0));
     let outcome: Outcome = "unjudged";
     let reason: FindingScore["reason"];
-    if (spots.length > 0 && !credited.has(i)) {
+    if (judged?.verdict === "duplicate") {
+      outcome = "duplicate";
+      reason = "judged";
+    } else if (spots.length > 0 && !credited.has(i)) {
       outcome = "duplicate";
       reason = "same_expected";
     } else if (spots.length > 0 || judged?.verdict === "real") outcome = "true_positive";
-    else if (judged?.verdict === "duplicate") {
-      outcome = "duplicate";
-      reason = "judged";
-    } else if (decoy || judged) {
+    else if (decoy || judged) {
       outcome = "false_positive";
       reason = decoy ? "decoy" : judged!.verdict === "false_positive" ? "judged" : (judged!.verdict as "not_security" | "test_code");
     }
-    for (const id of matches) {
+    for (const id of outcome === "duplicate" ? [] : matches) {
       if (!firstMatch.has(id)) firstMatch.set(id, finding.fingerprint);
       const best = severityByExpected.get(id);
       if (!best || RANK[finding.severity] < RANK[best]) severityByExpected.set(id, finding.severity);

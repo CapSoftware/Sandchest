@@ -90,7 +90,7 @@ export function buildLeads({ found }: CodeSignals, vulns: DependencyVulns[]): Le
   // Imported packages first: those are the ones attacker input can reach.
   const ranked = [...vulns].sort((a, b) => reachRank(a) - reachRank(b) || severityRank(worst(a)) - severityRank(worst(b)));
   for (const dep of ranked) {
-    const top = dep.advisories.slice(0, 4).map((a) => `${a.id} (${a.severity}${a.fixed ? `, fixed in ${a.fixed}` : ""}): ${a.summary}`);
+    const top = dep.advisories.slice(0, 4).map((a) => `${a.id} (${a.severity}${a.fixed ? `, fixed in ${a.fixed}` : ""}): ${a.summary}${a.condition ? `; trigger: ${a.condition}` : ""}`);
     const where = dep.reachability === "imported" ? `imported at ${dep.importedAt.join(", ")}` : dep.reachability.replace("_", " ");
     add({
       kind: "vulnerable_dependency",
@@ -171,7 +171,7 @@ export function dependencyFindings(vulns: DependencyVulns[], already: Finding[])
       entryPoint: { file, line, description: `${dep.name}@${dep.version} imported here` },
       attackPath: [{ file, line, note: `Vulnerable dependency ${dep.name}@${dep.version} is imported and reachable here`, excerpt: "" }],
       attacker: "unauthenticated",
-      preconditions: `The project depends on ${dep.name}@${dep.version}, imported at ${sites(dep)}. Advisories: ${dep.advisories.slice(0, 6).map((a) => `${a.id} (${a.severity}): ${a.summary}`).join("; ")}.`,
+      preconditions: `The project depends on ${dep.name}@${dep.version}, imported at ${sites(dep)}. Advisories: ${dep.advisories.slice(0, 6).map((a) => `${a.id} (${a.severity}): ${a.summary}${a.condition ? `; trigger: ${a.condition}` : ""}`).join("; ")}.`,
       proofOfConcept: `${dep.name}@${dep.version} is affected by ${ids}: ${top[0]?.summary ?? "see the advisory"}. Consult the advisory for a working exploit against this version.`,
       fixGuidance: fixedIn ? `Upgrade ${dep.name} to ${fixedIn} or later.` : `Upgrade ${dep.name} to a patched version, or remove the dependency.`,
       guarantees: [`The project no longer depends on a version of ${dep.name} affected by ${ids}.`],

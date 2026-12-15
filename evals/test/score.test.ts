@@ -104,6 +104,37 @@ describe("score", () => {
     expect(aggregate([result]).duplicateRate).toBeCloseTo(1 / 4);
   });
 
+  test("an explicit duplicate does not claim a second location of one root cause", () => {
+    const multi: Benchmark = {
+      ...benchmark,
+      expected: [{ ...benchmark.expected[0]!, locations: [
+        { file: "a.ts", startLine: 10, endLine: 10 },
+        { file: "route.ts", startLine: 20, endLine: 20 },
+      ] }],
+    };
+    const primary = finding({ sink: ["a.ts", 10] });
+    const repeated = finding({ sink: ["route.ts", 20] });
+    const result = score(multi, report([primary, repeated]), {
+      [repeated.fingerprint]: { verdict: "duplicate", duplicateOf: primary.fingerprint },
+    });
+    expect(result.findings.map((f) => f.outcome)).toEqual(["true_positive", "duplicate"]);
+    expect(result.found.total).toBe(1);
+    expect(result.shown).toMatchObject({ truePositives: 1, duplicates: 1 });
+  });
+
+  test("a duplicate of a finding does not transfer to a different scan report", () => {
+    const primary = finding({ sink: ["a.ts", 10] });
+    const oldCopy = finding({ sink: ["route.ts", 20] });
+    const newReport = finding({ sink: ["route.ts", 21], fingerprint: "new-route" });
+    const result = score(benchmark, report([primary, newReport]), {
+      [oldCopy.fingerprint]: {
+        verdict: "duplicate", duplicateOf: primary.fingerprint,
+        where: { category: "sql_injection", entry: "routes.ts:1", path: ["route.ts:20"] },
+      },
+    });
+    expect(result.findings.map((f) => f.outcome)).toEqual(["true_positive", "unjudged"]);
+  });
+
   test("one hop through another bug's location is not a match; the sink or two cited lines are", () => {
     const hub = (path: Array<[string, number]>) => finding({ sink: path.at(-1)!, attackPath: path.map(([file, line]) => ({ file, line, note: "", excerpt: "" })) });
     const result = score(benchmark, report([hub([["a.ts", 11], ["z.ts", 1]]), hub([["a.ts", 10], ["a.ts", 12], ["z.ts", 2]]), hub([["q.ts", 1], ["a.ts", 12]])]));

@@ -8,7 +8,7 @@ import { runAgent } from "../src/scan/agent";
 import { agentTool } from "../src/scan/tools";
 import { defineTool, type LlmClient } from "../src/llm";
 import { z } from "zod";
-import { compareVersions, fixedVersionFor } from "../src/scan/osv";
+import { compareVersions, createOsvClient, fixedVersionFor } from "../src/scan/osv";
 import { renderThreatModel } from "../src/scan/prompts";
 import { renderCandidate } from "../src/scan/skeptic";
 import type { Candidate, Finding, ThreatModel } from "../src/scan/schema";
@@ -321,6 +321,21 @@ describe("advisories", () => {
   test("compares versions numerically", () => {
     expect(compareVersions("16.3.10", "16.3.8")).toBeGreaterThan(0);
     expect(compareVersions("v1.2", "1.2.0")).toBe(0);
+  });
+
+  test("passes the precise trigger from an advisory to dependency review", async () => {
+    const fetcher = (async (input: Parameters<typeof fetch>[0]) => {
+      if (String(input).endsWith("/querybatch")) return Response.json({ results: [{ vulns: [{ id: "GHSA-example" }] }] });
+      return Response.json({
+        id: "GHSA-example",
+        summary: "SQL injection in range lookups involving percent signs",
+        details: "An issue was discovered in several versions.\nThe range lookup is vulnerable when an alias or key transform contains a percent sign.\nThanks to a reporter.",
+        database_specific: { severity: "HIGH" },
+      });
+    }) as typeof fetch;
+    const advisories = await createOsvClient({ fetch: fetcher }).query([{ ecosystem: "PyPI", name: "example", version: "1.0.0" }]);
+    const advisory = advisories[0]?.[0];
+    expect(advisory?.condition).toBe("The range lookup is vulnerable when an alias or key transform contains a percent sign.");
   });
 });
 

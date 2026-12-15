@@ -17,6 +17,8 @@ export interface Advisory {
   id: string;
   aliases: string[];
   summary: string;
+  /** The advisory's stated trigger, when its details spell one out. */
+  condition?: string;
   severity: "critical" | "high" | "medium" | "low" | "unknown";
   /** First fixed version for this package, if any. */
   fixed?: string;
@@ -95,7 +97,14 @@ function toAdvisory(vuln: OsvVuln, pkg: PackageRef): Advisory {
   const affected = vuln.affected?.find((a) => a.package?.name === pkg.name) ?? vuln.affected?.[0];
   const fixed = fixedVersionFor(affected?.ranges?.flatMap((r) => r.events ?? []) ?? [], pkg.version);
   const summary = (vuln.summary || vuln.details || "").split("\n")[0]!.slice(0, 200);
-  return { id: vuln.id, aliases: vuln.aliases ?? [], summary, severity: severityOf(vuln), fixed };
+  // A title may say "percent signs" while the exploit needs them in a key,
+  // not a value. Give the reviewer the advisory's actual condition when OSV
+  // states it, without the discovery/credit prose.
+  const condition = vuln.details?.split("\n").map((line) => line.trim()).find((line) =>
+    /\b(when|if|via|using|with|containing|involving)\b|subject to/i.test(line) &&
+    !/discovered|reported|thank|credit|unsupported/i.test(line),
+  )?.slice(0, 400);
+  return { id: vuln.id, aliases: vuln.aliases ?? [], summary, ...(condition ? { condition } : {}), severity: severityOf(vuln), fixed };
 }
 
 /**

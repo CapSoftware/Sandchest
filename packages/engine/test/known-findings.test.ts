@@ -22,6 +22,15 @@ describe("sameBug", () => {
     expect(sameBug(a, known("b", "mass_assignment", ["q.ts", 1], [["users.ts", 81]]))).toBe(true);
     expect(sameBug(a, known("b", "xss", ["q.ts", 1], [["users.ts", 81]]))).toBe(false);
   });
+
+  test("different dependency advisories at one import do not share a verdict", () => {
+    const first = known("advisory-a", "vulnerable_dependency", ["app.ts", 1], [["app.ts", 1]]);
+    const second = known("advisory-b", "vulnerable_dependency", ["app.ts", 1], [["app.ts", 1]]);
+    const merged = { ...known("exploit", "sql_injection", ["route.ts", 5], [["db.ts", 9]]), alsoReportedAs: [{ category: "vulnerable_dependency", at: "app.ts:1", entry: "app.ts:1" }] };
+    expect(sameBug(first, second)).toBe(false);
+    expect(sameBug(first, merged)).toBe(false);
+    expect(sameBug(first, { ...second, fingerprint: "advisory-a" })).toBe(true);
+  });
 });
 
 describe("adoptKnownFingerprints", () => {

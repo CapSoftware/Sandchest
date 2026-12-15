@@ -183,7 +183,9 @@ export function confirmedEntries(findings: FindingsEntry[], verdicts: Verdict[],
     const v = ruled.get(entry.id);
     if (v?.verdict !== "real") return [];
     const sink = firstLocation(entry.sink, options.checkoutRoot);
-    const at = v.corrected && sink ? (firstLocation(correctionText(v), options.checkoutRoot, sink.file) ?? sink) : sink;
+    const at = firstLocation(v.location ?? "", options.checkoutRoot)
+      ?? (v.corrected && sink ? firstLocation(correctionText(v), options.checkoutRoot, sink.file) : undefined)
+      ?? sink;
     return [{ id: entry.id, attacker: v.attacker || entry.attacker, location: at ? `${at.file}:${at.line}` : entry.sink, what: v.corrected ? correctionText(v) : v.reason || entry.why }];
   });
 }
@@ -443,9 +445,11 @@ async function fromVerdict(entry: FindingsEntry, slice: Candidate, v: Verdict, w
   if (!at || !sink) return { drop: "invalid_location" };
   // A corrected ruling is about an adjacent weakness in the same function: describe that one, at the line it cites in that file.
   const claim = v.corrected ? correctionText(v) : row.why || entry.why;
-  if (v.corrected) sink = firstLocation(claim, root, sink.file) ?? sink;
+  sink = firstLocation(v.location ?? "", root)
+    ?? (v.corrected ? firstLocation(claim, root, sink.file) : undefined)
+    ?? sink;
   let route = row.title.startsWith(`${row.kind} in `) ? row.title.slice(row.kind.length + 4) : "";
-  if (SHOWN_CODE.test(route)) {
+  if (v.corrected || SHOWN_CODE.test(route)) {
     const around = await entryAround(sink, enclosing);
     at = around.at;
     route = around.name;

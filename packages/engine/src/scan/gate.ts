@@ -146,6 +146,10 @@ export interface KnownFinding {
  * have no enclosing function, so the sink match is by file and line only.
  */
 export function sameBug(a: KnownFinding, b: KnownFinding): boolean {
+  if (a.fingerprint === b.fingerprint) return true;
+  // One import can carry unrelated advisories. Location alone must not pass an
+  // earlier dependency verdict to a different advisory in a later scan.
+  if (a.category === "vulnerable_dependency" || b.category === "vulnerable_dependency") return false;
   if (sameReport(a, b)) return true;
   // A merged finding is also each report it absorbed: match those by sink or entry.
   const views = (k: KnownFinding) => [
