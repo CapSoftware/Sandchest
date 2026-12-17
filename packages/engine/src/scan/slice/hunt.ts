@@ -44,7 +44,7 @@ export function packetPrefix(packet: Packet, spans: Record<string, Span>, lines:
 }
 
 export const HUNT_TASK = `Security review of our own code. For each entry point E<n> above, decide whether an attacker (unauthenticated, an ordinary signed-in user, or a member acting beyond their role) can deliberately get something they should not: other users' or organizations' data or actions, access beyond their role, account takeover, code execution, or money, credits or paid work at our cost.
-Use the shared code: a check shown there or in the handler that blocks the attack means no finding. Skip harm only to the attacker, trivial disclosures, and theoretical issues.
+Use the shared code: a check shown there or in the handler that blocks the attack means no finding. Only a check you can see counts: never assume a guard, ownership check or limit exists in code that is not shown. Every line you report is verified against the whole repository afterwards, so report a plausible weakness rather than stay silent. Skip harm only to the attacker, trivial disclosures, and theoretical issues.
 Output only lines, no prose, one per finding:
 E<n>|<kind>|<u|a|m>|<file:line of the vulnerable line or missing check>|<who is harmed>|<why, max 12 words>
 If there are none, output NONE.`;
@@ -66,7 +66,7 @@ If there are none, output NONE.`;
 
 /** Review of one change: each entry is a changed file (or the part around the change), its header lists the changed ranges. */
 export const CHANGE_TASK = `Security review of a code change in our own code. Each entry above is a file touched by the change; its header lists the changed line ranges. Decide whether the CHANGED code lets an attacker deliberately get something they should not: other users' or organizations' data or actions, access beyond their role, account takeover, code execution, or money, credits or paid work at our cost.
-Report only weaknesses that are in the changed lines, or that the change newly exposes in the code around them. Ignore older problems the change does not touch. Use the code above: a check shown there that blocks the attack means no finding. Skip harm only to the attacker, trivial disclosures, and theoretical issues.
+Report only weaknesses that are in the changed lines, or that the change newly exposes in the code around them. Ignore older problems the change does not touch. Use the code above: a check shown there that blocks the attack means no finding. Only a check you can see counts: never assume a guard, ownership check or limit exists in code that is not shown. Every line you report is verified against the whole repository afterwards, so report a plausible weakness rather than stay silent. Skip harm only to the attacker, trivial disclosures, and theoretical issues.
 Output only lines, no prose, one per finding:
 E<n>|<kind>|<u|a|m>|<file:line of the vulnerable line or missing check>|<who is harmed>|<why, max 12 words>
 The third field is the least-privileged attacker: u = not signed in, a = any signed-in user, m = a member or other low role acting beyond it.
