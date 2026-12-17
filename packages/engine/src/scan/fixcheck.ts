@@ -198,10 +198,59 @@ export function sweptDependency(finding: Finding): { name: string; version: stri
 }
 
 /** Lockfiles and manifests: a push changing one may have fixed a dependency finding, whatever file it cites. */
-const MANIFEST = /(^|\/)(package(-lock)?\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|requirements[^/]*\.txt|Pipfile(\.lock)?|poetry\.lock|uv\.lock|pyproject\.toml|go\.(mod|sum)|Cargo\.(toml|lock)|Gemfile(\.lock)?|composer\.(json|lock)|pom\.xml|build\.gradle(\.kts)?|gradle\.lockfile|packages\.lock\.json|[^/]+\.csproj|mix\.lock|pubspec\.lock)$/;
+const MANIFEST_NAMES = new Set([
+  "package.json",
+  "package-lock.json",
+  "npm-shrinkwrap.json",
+  "yarn.lock",
+  "pnpm-lock.yaml",
+  "bun.lock",
+  "bun.lockb",
+  "Pipfile",
+  "Pipfile.lock",
+  "poetry.lock",
+  "uv.lock",
+  "pdm.lock",
+  "pyproject.toml",
+  "go.mod",
+  "go.sum",
+  "Cargo.toml",
+  "Cargo.lock",
+  "Gemfile",
+  "Gemfile.lock",
+  "composer.json",
+  "composer.lock",
+  "pom.xml",
+  "build.gradle",
+  "build.gradle.kts",
+  "gradle.lockfile",
+  "libs.versions.toml",
+  "packages.lock.json",
+  "packages.config",
+  "Directory.Packages.props",
+  "pubspec.lock",
+  "mix.exs",
+  "mix.lock",
+  "rebar.lock",
+  "Project.toml",
+  "Manifest.toml",
+  "Package.resolved",
+  "cabal.project.freeze",
+  "stack.yaml.lock",
+  "renv.lock",
+  "opam.locked",
+  ".gitmodules",
+]);
 
 export function isDependencyManifest(path: string): boolean {
-  return MANIFEST.test(path);
+  const name = path.slice(path.lastIndexOf("/") + 1);
+  return (
+    MANIFEST_NAMES.has(name) ||
+    (name.startsWith("requirements") && name.endsWith(".txt")) ||
+    name.endsWith(".opam.locked") ||
+    /^.+\.(csproj|fsproj|vbproj)$/.test(name) ||
+    (path.startsWith(".github/workflows/") && /^.+\.ya?ml$/.test(name))
+  );
 }
 
 /**
